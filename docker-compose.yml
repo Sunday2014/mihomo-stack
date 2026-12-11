@@ -28,8 +28,7 @@ services:
       # 控制接口 9090 故意不发布到宿主机：只有同一 compose 网络里的面板能访问
 
   panel:
-    # 默认从本地 panel/ 目录构建。若想直接用 CI 发布的镜像，
-    # 在 .env 里设置 PANEL_IMAGE=ghcr.io/sunday2014/mihomo-stack/panel:latest
+    # 默认从本地 panel/ 目录构建；在 .env 里设置 PANEL_IMAGE 可改用已有的镜像
     build: ./panel
     image: ${PANEL_IMAGE:-mihomo-stack-panel:local}
     restart: unless-stopped

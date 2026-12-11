@@ -18,7 +18,7 @@
 
 ## 快速开始
 
-要求：一台装了 Docker（含 Compose v2）的 Linux 机器，能访问 GitHub Container Registry 或自行构建镜像。
+要求：一台装了 Docker（含 Compose v2）的 Linux 机器，能拉取 Docker Hub 上的 `metacubex/mihomo` 镜像。面板镜像在部署时由本仓库的 `panel/` 目录本地构建。
 
 ```bash
 git clone https://github.com/Sunday2014/mihomo-stack.git
