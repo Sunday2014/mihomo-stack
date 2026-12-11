@@ -1,0 +1,57 @@
+name: mihomo-stack
+
+services:
+  mihomo:
+    image: metacubex/mihomo:latest
+    restart: unless-stopped
+    volumes:
+      # 只挂载需要的路径，不要整目录挂载：镜像自带的 GeoIP/GeoSite 文件在
+      # /root/.config/mihomo 下，整目录挂载会把它们盖住，导致启动时被迫联网下载。
+      - type: bind
+        source: ./mihomo/config.yaml
+        target: /root/.config/mihomo/config.yaml
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./mihomo/cache.db
+        target: /root/.config/mihomo/cache.db
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./mihomo/providers
+        target: /root/.config/mihomo/providers
+        bind:
+          create_host_path: false
+    ports:
+      # HTTP + SOCKS5 混合代理端口，供局域网内的设备使用
+      - "${MIXED_PORT:-7897}:7897"
+      # 控制接口 9090 故意不发布到宿主机：只有同一 compose 网络里的面板能访问
+
+  panel:
+    # 默认从本地 panel/ 目录构建。若想直接用 CI 发布的镜像，
+    # 在 .env 里设置 PANEL_IMAGE=ghcr.io/sunday2014/mihomo-stack/panel:latest
+    build: ./panel
+    image: ${PANEL_IMAGE:-mihomo-stack-panel:local}
+    restart: unless-stopped
+    depends_on:
+      - mihomo
+    environment:
+      MIHOMO_API: http://mihomo:9090
+      PROXY_URL: http://mihomo:7897
+      MIHOMO_CONFIG: /data/config.yaml
+      MIHOMO_CONFIG_IN_CONTAINER: /root/.config/mihomo/config.yaml
+      PANEL_password: "${PANEL_password:-}"
+    volumes:
+      # 面板要读写 config.yaml 和 providers/（增删订阅时改配置），所以挂可写
+      - type: bind
+        source: ./mihomo/config.yaml
+        target: /data/config.yaml
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./mihomo/providers
+        target: /data/providers
+        bind:
+          create_host_path: false
+    ports:
+      - "${PANEL_BIND:-0.0.0.0}:${PANEL_PORT:-9091}:9091"

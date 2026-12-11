@@ -1,0 +1,76 @@
+# mihomo 基础配置模板
+#
+# 部署时由 scripts/init.sh 复制成 ./config.yaml，并自动写入随机 secret 与代理密码。
+# 日常增删订阅请直接用网页面板（「订阅管理」），它会改写本文件的 proxy-providers 段，
+# 不需要手动编辑。要改分流规则 / 端口，编辑 ./config.yaml 后重启容器：
+#   docker compose restart mihomo
+#
+# 完整可配置项见官方文档：https://wiki.metacubex.one/
+
+# ---------- 入站 ----------
+mixed-port: 7897          # HTTP + SOCKS5 混合端口，局域网内设备填这个端口
+allow-lan: true           # 允许局域网设备连接（没有认证时不要把该端口暴露到公网）
+# authentication:         # 代理访问密码（用户名/密码对），由 scripts/init.sh 写入
+# 下面这些来源网段免认证：本机、常见私有网段（局域网设备直接用，不用输密码）
+skip-auth-prefixes:
+  - 127.0.0.0/8
+  - 192.168.0.0/16
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+
+# ---------- 运行 ----------
+mode: rule                # rule = 按下方 rules 分流；global = 全部走代理；direct = 全部直连
+log-level: info
+ipv6: true
+external-controller: 0.0.0.0:9090   # 控制接口，只应在 compose 内部网络可达
+# secret:                # 控制接口密码，由 init.sh 写入（必填，面板用它访问控制接口）
+
+profile:
+  store-selected: true    # 重启后记住手动选择的节点
+  store-fake-ip: true
+
+# ---------- 地理位置 ----------
+geodata-mode: true
+geo-auto-update: true
+geox-url:
+  geoip: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat
+  geosite: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat
+  mmdb: https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/country.mmdb
+
+# ---------- 订阅 ----------
+# 留空即可：部署后在网页面板「订阅管理」里粘贴订阅链接，会自动写进这一段。
+# 也可以在 .env 里用 SUBSCRIPTION_URL 填第一条订阅（见 README）。
+proxy-providers:
+
+
+# ---------- 策略组 ----------
+proxy-groups:
+  - name: PROXY            # 手动选节点
+    type: select
+    proxies:
+      - AUTO
+  - name: AUTO             # 自动选延迟最低的节点
+    type: url-test
+    url: https://cp.cloudflare.com/generate_204
+    interval: 3600
+    tolerance: 50
+    lazy: false
+    # 没有任何订阅时先用 DIRECT 兜底，保证配置能通过校验；添加订阅后由 init.sh 改成 use 列表
+    proxies:
+      - DIRECT
+
+# ---------- 分流规则 ----------
+rules:
+  # 本机与局域网一律直连
+  - DOMAIN,localhost,DIRECT
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,::1/128,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+  - IP-CIDR,fc00::/7,DIRECT,no-resolve
+  - IP-CIDR,fe80::/10,DIRECT,no-resolve
+  # 国内流量直连
+  - GEOIP,CN,DIRECT
+  # 其余全部走 PROXY 策略组
+  - MATCH,PROXY

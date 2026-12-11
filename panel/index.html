@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>mihomo · 节点面板</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1522'/%3E%3Cpath d='M36 8 16 36h12l-4 20 24-30H34z' fill='%234ea8ff'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#080b12; --bg2:#0d1220;
+    --card:rgba(255,255,255,.045); --card-hi:rgba(255,255,255,.085);
+    --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.16);
+    --txt:#e8edf7; --dim:#8b97ad; --dim2:#5d6a80;
+    --accent:#4ea8ff; --accent2:#7c5cff;
+    --ok:#37d67a; --warn:#ffc247; --bad:#ff5d5d;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--txt); font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    min-height:100vh; padding-bottom:60px;
+    background-image:
+      radial-gradient(900px 500px at 12% -8%, rgba(78,168,255,.16), transparent 60%),
+      radial-gradient(760px 460px at 92% 4%, rgba(124,92,255,.14), transparent 62%),
+      radial-gradient(700px 500px at 50% 108%, rgba(55,214,122,.07), transparent 60%);
+    background-attachment:fixed;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+  /* ---------- header ---------- */
+  header{position:sticky;top:0;z-index:30;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    background:linear-gradient(180deg,rgba(8,11,18,.92),rgba(8,11,18,.72));border-bottom:1px solid var(--line)}
+  .hbar{display:flex;align-items:center;gap:14px;height:62px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.3px;font-size:16px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 12px var(--ok);animation:pulse 2.4s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .dot.off{background:var(--bad);box-shadow:0 0 12px var(--bad)}
+  .ver{font-size:11px;color:var(--dim2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .spacer{flex:1}
+  .modes{display:flex;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+  .modes button{background:none;border:0;color:var(--dim);font:12.5px/1 inherit;padding:7px 11px;border-radius:7px;cursor:pointer;transition:.16s}
+  .modes button:hover{color:var(--txt)}
+  .modes button.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:600;box-shadow:0 2px 10px rgba(78,168,255,.3)}
+  .iconbtn{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--dim);width:36px;height:36px;border-radius:10px;
+    cursor:pointer;display:grid;place-items:center;transition:.16s;font-size:15px}
+  .iconbtn:hover{color:var(--txt);border-color:var(--line2);background:rgba(255,255,255,.09)}
+  .iconbtn.spin svg{animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  /* ---------- hero ---------- */
+  .hero{margin:22px 0 6px;display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;
+    background:linear-gradient(135deg,rgba(78,168,255,.11),rgba(124,92,255,.07) 55%,rgba(255,255,255,.02));
+    border:1px solid var(--line);border-radius:16px;padding:18px 20px;position:relative;overflow:hidden}
+  .hero:after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.055) 1px,transparent 1px);
+    background-size:16px 16px;opacity:.5;pointer-events:none}
+  .heroLabel{font-size:11.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--dim2);margin-bottom:7px}
+  .heroNode{font-size:23px;font-weight:680;letter-spacing:.2px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .heroPath{font-size:12.5px;color:var(--dim);margin-top:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .heroIp{display:inline-flex;align-items:center;gap:7px;margin-top:10px;padding:5px 10px;border-radius:8px;
+    background:rgba(255,255,255,.045);border:1px solid var(--line);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:12.5px;cursor:pointer;transition:.16s;max-width:100%;flex-wrap:wrap}
+  .heroIp:hover{border-color:var(--line2);background:rgba(255,255,255,.075)}
+  .heroIp .ipIcon{color:var(--dim2);flex:none}
+  .heroIp .ipVal{color:#9fd0ff;font-weight:650;letter-spacing:.3px;word-break:break-all}
+  .heroIp .ipMeta{color:var(--dim2);font-size:11.5px;word-break:break-word}
+  .heroIp.dim .ipVal{color:var(--dim2);font-weight:500}
+  .heroIp.warn{border-color:rgba(255,194,71,.34);background:rgba(255,194,71,.07)}
+  .heroIp.warn .ipVal{color:#ffd478}
+  .heroStats{display:flex;gap:22px;text-align:right;position:relative;z-index:1;align-items:flex-start}
+  .heroStats .stat{flex:none;min-width:0}
+  /* 数值与文字说明都不换行：不管速率数字多长，标签始终一行、三个统计块等高 */
+  .heroStats .stat b{white-space:nowrap;line-height:1.3}
+  .heroStats .stat span{white-space:nowrap;display:block}
+  .heroStats .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:660;font-variant-numeric:tabular-nums;font-size:19px;line-height:1.3}
+  .heroStats .mono.dim-rate{color:var(--dim2);font-weight:500}
+  /* 桌面端：速率数值盒固定最小宽度（ch 按数值自身 19px 等宽字体计，
+     覆盖最长常见值「↓ 888.88 KB/s ↑ 888.88 KB/s」），数字变长变短都不推挤左边的块 */
+  @media(min-width:721px){
+    .heroStats .stat{text-align:center}          /* 数字与下方文字共用一条垂直中线 */
+    .heroStats .stat:last-child b{min-width:29ch;text-align:center}
+  }
+  .stat b{display:block;font-size:19px;font-weight:660;font-variant-numeric:tabular-nums}
+  .stat span{font-size:11px;color:var(--dim2);letter-spacing:.6px}
+  /* ---------- toolbar ---------- */
+  .toolbar{display:flex;flex-direction:column;gap:10px;margin:20px 0 0}
+  .toolbarRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .tbOps{justify-content:flex-start}
+  .tbOps .spacer{flex:1}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--dim);padding:9px 15px;border-radius:11px;
+    cursor:pointer;font:13.5px/1 inherit;transition:.16s;display:flex;align-items:center;gap:7px}
+  .tab:hover{color:var(--txt);background:rgba(255,255,255,.07)}
+  .tab.on{color:#fff;background:rgba(78,168,255,.16);border-color:rgba(78,168,255,.5);box-shadow:0 0 0 1px rgba(78,168,255,.18) inset}
+  .tab small{font-size:10.5px;color:var(--dim2);background:rgba(255,255,255,.07);padding:1px 6px;border-radius:5px}
+  .tab.on small{color:#cfe6ff;background:rgba(78,168,255,.22)}
+  .btn{background:linear-gradient(135deg,var(--accent),var(--accent2));border:0;color:#fff;font:13.5px/1 inherit;font-weight:600;
+    padding:10px 16px;border-radius:11px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:.16s;
+    box-shadow:0 4px 16px rgba(78,168,255,.26)}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 6px 22px rgba(78,168,255,.34)}
+  .btn:disabled{opacity:.5;cursor:default;transform:none;box-shadow:none}
+  .btn.ghost{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--dim);box-shadow:none;font-weight:500}
+  .btn.ghost:hover{color:var(--txt);border-color:var(--line2);transform:none}
+  .notice{margin-top:14px;font-size:12.5px;color:var(--warn);background:rgba(255,194,71,.08);border:1px solid rgba(255,194,71,.25);
+    padding:9px 13px;border-radius:10px;display:none}
+  /* ---------- sections ---------- */
+  main{margin-top:22px}
+  .region{margin-bottom:26px}
+  .rhead{display:flex;align-items:baseline;gap:10px;margin-bottom:11px;padding-left:2px}
+  .rhead h3{margin:0;font-size:14px;font-weight:640;letter-spacing:.3px}
+  .rhead .meta{font-size:11.5px;color:var(--dim2);font-variant-numeric:tabular-nums}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:10px}
+  .node{position:relative;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:13px 14px 12px;
+    cursor:pointer;transition:.15s;overflow:hidden;display:flex;flex-direction:column;gap:9px;min-height:78px}
+  .node:hover{background:var(--card-hi);border-color:var(--line2);transform:translateY(-1px)}
+  .node.on{border-color:rgba(78,168,255,.62);background:linear-gradient(135deg,rgba(78,168,255,.16),rgba(124,92,255,.08));
+    box-shadow:0 0 0 1px rgba(78,168,255,.22) inset,0 6px 20px rgba(78,168,255,.13)}
+  .node.on:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;
+    background:linear-gradient(180deg,var(--accent),var(--accent2))}
+  .nname{font-size:13.8px;font-weight:590;line-height:1.35;word-break:break-all;padding-right:44px}
+  .nsub{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--dim2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .pill{padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.06);border:1px solid var(--line);letter-spacing:.4px}
+  .pill.stale{background:rgba(255,194,71,.10);border-color:rgba(255,194,71,.24);color:#d8b872}
+  .badge{position:absolute;right:11px;top:11px;font-size:11.5px;font-weight:650;font-variant-numeric:tabular-nums;
+    padding:3px 8px;border-radius:7px;letter-spacing:.2px;background:rgba(255,255,255,.06);color:var(--dim2);min-width:44px;text-align:center}
+  .badge.fast{background:rgba(55,214,122,.14);color:#5fe89b;border:1px solid rgba(55,214,122,.28)}
+  .badge.mid{background:rgba(255,194,71,.13);color:#ffd478;border:1px solid rgba(255,194,71,.26)}
+  .badge.slow{background:rgba(255,93,93,.13);color:#ff8a8a;border:1px solid rgba(255,93,93,.26)}
+  .badge.testing{background:rgba(78,168,255,.13);color:#8fc8ff;border:1px solid rgba(78,168,255,.28);animation:pulse 1.1s infinite}
+  .check{position:absolute;right:11px;bottom:11px;font-size:10.5px;color:#8fc8ff;letter-spacing:.5px;opacity:0;transition:.15s}
+  .node.on .check{opacity:1}
+  .node.readonly{cursor:default}
+  .node.readonly:hover{transform:none;background:var(--card);border-color:var(--line)}
+  .skeleton{height:78px;border-radius:13px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.08),rgba(255,255,255,.04));
+    background-size:200% 100%;animation:sh 1.3s infinite}
+  @keyframes sh{to{background-position:-200% 0}}
+  /* ---------- toast / progress ---------- */
+  #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);opacity:0;pointer-events:none;
+    background:rgba(18,24,36,.96);border:1px solid var(--line2);color:var(--txt);padding:11px 18px;border-radius:11px;
+    font-size:13.5px;z-index:100;transition:.22s;box-shadow:0 12px 34px rgba(0,0,0,.5);max-width:88vw;text-align:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #toast.err{border-color:rgba(255,93,93,.5);color:#ffb0b0}
+  #bar{position:fixed;top:0;left:0;height:2px;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));
+    z-index:200;transition:width .25s;box-shadow:0 0 10px var(--accent)}
+  .foot{margin:34px 0 10px;text-align:center;font-size:11.5px;color:var(--dim2)}
+  @media(max-width:720px){
+    .hbar{height:56px;gap:9px}
+    .brand{font-size:14.5px} .ver{display:none}
+    .modes button{padding:6px 8px;font-size:12px}
+    .hero{grid-template-columns:1fr;gap:12px;padding:16px}
+    .heroStats{text-align:left;gap:18px;border-top:1px solid var(--line);padding-top:12px;flex-wrap:wrap}
+    .heroNode{font-size:19px}
+    .grid{grid-template-columns:1fr 1fr}
+    .node{padding:11px;min-height:72px}
+    .nname{font-size:12.6px;padding-right:0}
+    .badge{position:static;align-self:flex-start;min-width:0}
+    /* 工具栏：两行结构，小屏下操作按钮撑满一行更易点 */
+    .tbOps{gap:8px}
+    .tbOps .btn{flex:1 1 auto;justify-content:center;min-width:0}
+    .tbOps .modes{flex:0 0 auto}
+  }
+
+  /* ---------- 订阅管理 ---------- */
+  #subsBtn.on{color:#4ea8ff;background:rgba(78,168,255,.16);border-color:rgba(78,168,255,.55)}
+  .subcard{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:13px;padding:13px 14px;display:flex;flex-direction:column;gap:10px}
+  .subcard.active{border-color:rgba(80,220,130,.45);background:linear-gradient(135deg,rgba(80,220,130,.08),rgba(255,255,255,.02))}
+  .scHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .scHead b{font-size:13.5px;font-weight:640;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.3px;color:rgba(255,255,255,.92)}
+  .scActive{font-size:11px;color:#7ce7a8;background:rgba(80,220,130,.12);border:1px solid rgba(80,220,130,.35);padding:2px 8px;border-radius:6px;margin-left:auto;white-space:nowrap}
+  .scUrl{flex:1;min-width:0;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.09);border-radius:9px;color:rgba(255,255,255,.88);
+    font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:8px 10px;outline:none;word-break:break-all}
+  .scUrl:focus{border-color:#4ea8ff}
+  .scOps{display:flex;gap:8px;flex-wrap:wrap}
+  .scOps .btn{padding:7px 12px;font-size:12.5px;box-shadow:none}
+  .scOps .btn.danger{background:rgba(255,93,93,.1);border:1px solid rgba(255,93,93,.3);color:#ff9d9d}
+  .scOps .btn.danger:hover{border-color:rgba(255,93,93,.6);background:rgba(255,93,93,.16)}
+  .nodeChip{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:rgba(255,255,255,.85);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:4px 8px;cursor:pointer;transition:.15s;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nodeChip:hover{border-color:rgba(78,168,255,.6);background:rgba(78,168,255,.1)}
+  .nodeChip em{font-style:normal;font-size:11px;color:rgba(255,255,255,.55)}
+  .nodeChip.fast em{color:#5fd98a}
+  .nodeChip.mid em{color:#f0b95c}
+  .nodeChip.slow em{color:#ff9d9d}
+  .nodeChip.cur{border-color:rgba(80,220,130,.6);background:rgba(80,220,130,.14);color:#fff;font-weight:600}
+  .nodeChip.cur::before{content:'✓';color:#7ce7a8;margin-right:2px}
+  .subsAdd{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.14);
+    border-radius:13px;padding:13px 14px;margin-top:14px}
+  .subsAdd input{flex:1;min-width:180px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.09);border-radius:9px;color:rgba(255,255,255,.88);
+    font:13px/1.5 inherit;padding:9px 11px;outline:none}
+  .subsAdd input:focus{border-color:#4ea8ff}
+  .subsAdd input::placeholder{color:rgba(255,255,255,.35)}
+  .scPill{font-size:11px;color:rgba(255,255,255,.6);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);padding:2px 8px;border-radius:6px;white-space:nowrap}
+  .scToggle{font-size:11px;color:rgba(78,168,255,.9);background:rgba(78,168,255,.1);border:1px solid rgba(78,168,255,.35);padding:2px 8px;border-radius:6px;white-space:nowrap;margin-left:auto}
+  .scHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .scHead:hover .scToggle{background:rgba(78,168,255,.2)}
+
+  /* ---------- 光标修正：仅输入框显示文本光标，普通文字一律箭头 ---------- */
+  *{cursor:default}
+  input,textarea,[contenteditable="true"]{cursor:text}
+  button,a,select,summary,[role="button"],label{cursor:pointer}
+
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<header>
+  <div class="wrap hbar">
+    <div class="brand"><span class="dot" id="dot"></span>mihomo 节点面板</div>
+    <span class="ver" id="ver">—</span>
+    <div class="spacer"></div>
+    <div class="modes" id="modes">
+      <button data-m="rule">规则</button>
+      <button data-m="global">全局</button>
+      <button data-m="direct">直连</button>
+    </div>
+    <button class="iconbtn" id="refresh" title="刷新状态并重新测速">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <path d="M21 12a9 9 0 1 1-3.2-6.9"/><path d="M21 3v5h-5"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <div class="heroLabel">当前出口</div>
+      <div class="heroNode" id="heroNode">加载中…</div>
+      <div class="heroPath" id="heroPath"></div>
+      <div class="heroIp" id="heroIp" title="点击复制 IP">
+        <svg class="ipIcon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+        <span class="ipVal" id="ipVal">—</span>
+        <span class="ipMeta" id="ipMeta"></span>
+      </div>
+    </div>
+    <div class="heroStats">
+      <div class="stat"><b id="heroDelay">—</b><span>延迟 ms</span></div>
+      <div class="stat"><b id="heroConn">—</b><span>活动连接</span></div>
+      <div class="stat"><b id="heroNet" class="mono">—</b><span>节点实时速率</span></div>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <div class="toolbarRow tbGroups">
+      <div class="tabs" id="tabs"></div>
+      <span id="subFilterNote" style="display:none;align-items:center;font-size:12px;color:rgba(255,255,255,.75);background:rgba(78,168,255,.08);border:1px solid rgba(78,168,255,.3);border-radius:6px;padding:3px 10px;margin-left:8px;white-space:nowrap"></span>
+    </div>
+    <div class="toolbarRow tbOps">
+      <div class="modes" id="testModes" title="测速方式：真实延迟=完整请求穿透境外出口；TCP 握手=只测到机场入口机房">
+        <button data-tm="full" class="on">真实延迟</button>
+        <button data-tm="tcp">TCP 握手</button>
+      </div>
+      <button class="btn ghost" id="subsBtn" title="查看/添加/切换机场订阅">📡 订阅管理</button>
+      <button class="btn ghost" id="sortBtn" title="切换排序">⇅ 原始顺序</button>
+      <button class="btn" id="testAll">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <path d="M13 2 4.1 12.7c-.3.4 0 1 .5 1H11l-1 8.3 8.9-10.7c.3-.4 0-1-.5-1H12z"/></svg>
+        <span id="testAllTxt">全部测速</span>
+      </button>
+    </div>
+  </div>
+  <div class="notice" id="notice"></div>
+
+  <section id="subsRegion" style="display:none;margin:0 0 18px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <h3 style="margin:0;font-size:15px;font-weight:640">📡 订阅管理</h3>
+      <span style="font-size:12px;color:rgba(255,255,255,.5)" id="subsMeta"></span>
+      <span style="flex:1"></span>
+      <button class="btn ghost" id="subsRefresh" style="padding:7px 12px">刷新列表</button>
+    </div>
+    <div id="subsList" style="display:grid;gap:10px;margin-bottom:14px"></div>
+    <div class="subsAdd">
+      <input id="subsName" placeholder="订阅名称（可选，默认 airportN）" style="max-width:240px">
+      <input id="subsUrl" placeholder="https://机场订阅链接">
+      <button class="btn" id="subsAddBtn">添加订阅</button>
+    </div>
+  </section>
+
+  <main id="main">
+    <div class="region"><div class="grid" id="skeleton"></div></div>
+  </main>
+  <div class="foot">点击节点即切换 · 选择会持久化到 mihomo 缓存 · 右上角刷新=拉状态+按当前模式重新测速<br>
+    <span style="opacity:.72">「TCP 握手」只测到机场入口机房的距离，数字低但不代表境外出口好；「真实延迟」才是完整请求穿透出口的真实可用性</span></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const state = { mode:'rule', version:'', groups:[], nodes:{}, connections:0, active:'PROXY', sortByDelay:false, testing:0, totalTesting:0, testMode:'full', activeSub:null, curSub:null, subFilterOn:null };
+
+const REGION_ORDER = [
+  ['🇭🇰 香港 WAP', n => /香港\s*WAP/i.test(n)],
+  ['🇭🇰 香港',     n => /香港/.test(n)],
+  ['🇯🇵 日本',     n => /日本|东京|大阪/.test(n)],
+  ['🇸🇬 新加坡',   n => /新加坡|狮城/.test(n)],
+  ['🇹🇼 台湾',     n => /台湾|台北/.test(n)],
+  ['🇺🇸 美国',     /美国|洛杉矶|\bLA\b|圣何塞|西雅图|纽约/i],
+  ['🇨🇦 加拿大',   n => /加拿大/.test(n)],
+  ['🇩🇪 德国',     n => /德国|法兰克福/.test(n)],
+  ['🇬🇧 英国',     n => /英国|伦敦/.test(n)],
+  ['🇮🇳 印度',     n => /印度/.test(n)],
+  ['📋 订阅信息',   n => /流量|套餐|到期|过滤|官网|剩余/.test(n)],
+  ['⚙️ 策略组',     n => /^(AUTO|PROXY|GLOBAL|DIRECT|REJECT|自动|直连|拒绝)/i.test(n)],
+];
+function regionOf(name){
+  for (const [label, rule] of REGION_ORDER) {
+    const hit = (typeof rule === 'function') ? rule(name) : rule.test(name);
+    if (hit) return label;
+  }
+  return '🌐 其他';
+}
+
+function ageLabel(ms){
+  if (!isFinite(ms) || ms < 0) return '';
+  const m = Math.round(ms / 60000);
+  if (m < 2) return '刚刚';
+  if (m < 60) return m + '分钟前';
+  const h = Math.round(m / 60);
+  if (h < 24) return h + '小时前';
+  return Math.round(h / 24) + '天前';
+}
+
+function delayClass(d){
+  if (d == null) return '';
+  if (d < 0) return 'slow';
+  if (d < 200) return 'fast';
+  if (d < 500) return 'mid';
+  return 'slow';
+}
+function fmtDelay(d){
+  if (d === undefined || d === null) return '—';
+  if (d < 0) return '超时';
+  return d + '';
+}
+function fmtRate(bps){
+  // bps = 字节/秒
+  if (bps == null) return '—';
+  if (bps < 1024) return bps + ' B/s';
+  if (bps < 1024 * 1024) return (bps / 1024).toFixed(1) + ' KB/s';
+  return (bps / 1024 / 1024).toFixed(2) + ' MB/s';
+}
+let toastTimer;
+function toast(msg, isErr){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = '', 2100);
+}
+function progress(p){ $('#bar').style.width = p <= 0 || p >= 1 ? '0' : (p * 100) + '%'; }
+
+async function api(path, opts){
+  const r = await fetch(path, Object.assign({ headers:{'Content-Type':'application/json'} }, opts));
+  let j = null;
+  try { j = await r.json(); } catch(e){}
+  if (!r.ok || (j && j.ok === false)) throw new Error((j && (j.error || j.detail)) ? JSON.stringify(j.error || j.detail) : ('HTTP ' + r.status));
+  return j;
+}
+
+async function load(){
+  try {
+    const s = await api('/api/state');
+    state.mode = s.mode; state.version = s.version || ''; state.groups = s.groups || [];
+    // 只保护「本页刚测出」的数字不被覆盖；其余直接采用 mihomo 缓存值
+    // （带 delay_at 时间戳，UI 会标注「几分钟前」，不会假装是实时数据）。
+    const incoming = s.nodes || {};
+    Object.keys(incoming).forEach(k => {
+      const old = state.nodes[k];
+      const fresh = old && old.freshAt && (Date.now() - old.freshAt < 120000);
+      state.nodes[k] = fresh ? Object.assign({}, incoming[k], { delay: old.delay, freshAt: old.freshAt })
+                             : Object.assign({}, incoming[k], { freshAt: null });
+    });
+    state.connections = s.connections || 0;
+    $('#dot').className = 'dot';
+    $('#ver').textContent = 'v' + String(state.version || '?').replace(/^v+/, '');
+    if (!state.groups.find(g => g.name === state.active)) {
+      state.active = (state.groups.find(g => g.name === 'PROXY') || state.groups[0] || {}).name;
+    }
+    render();
+  } catch (e) {
+    $('#dot').className = 'dot off';
+    $('#main').innerHTML = '<div class="notice" style="display:block">读取失败：' + e.message + '（检查 mihomo 容器是否运行）</div>';
+    toast('读取节点失败：' + e.message, true);
+  }
+}
+
+// 打开/切换后实测一次当前出口延迟，避免展示缓存里的旧数值
+let probeToken = 0;
+// ---------- 出口 IP ----------
+// 每次切换节点后重查；用 token 丢弃过期响应，避免快速切换时旧 IP 覆盖新 IP
+let ipToken = 0, ipCache = { node: null, ip: null, at: 0 };
+
+function flagOf(cc){
+  if (!cc || cc.length !== 2) return '';
+  return String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1F1E6 + c.charCodeAt(0) - 65));
+}
+
+function renderIp(state_) {
+  const box = $('#heroIp');
+  if (!box) return;
+  if (state_ === 'loading') {
+    box.className = 'heroIp dim';
+    $('#ipVal').textContent = '查询中…';
+    $('#ipMeta').textContent = '';
+    return;
+  }
+  if (!state_ || !state_.ok) {
+    box.className = 'heroIp dim';
+    box.title = (state_ && state_.error) ? state_.error : '点击重试';
+    $('#ipVal').textContent = '获取失败';
+    $('#ipMeta').textContent = (state_ && state_.error) ? '点击重试' : '';
+    return;
+  }
+  const loc = [state_.country, state_.city && state_.city !== state_.country ? state_.city : '']
+    .filter(Boolean).join(' · ');
+  // via === false 表示这条查询没走当前节点（可能命中了直连规则），IP 不可信
+  const untrusted = state_.via === false;
+  box.className = 'heroIp' + (untrusted ? ' warn' : '');
+  box.title = untrusted
+    ? '这条查询没有经过当前节点（chains: ' + JSON.stringify(state_.chains) + '），IP 不等于节点出口'
+    : '点击复制 IP';
+  $('#ipVal').textContent = state_.ip || '—';
+  $('#ipMeta').textContent = (flagOf(state_.country_code) + ' ' + (loc || '')).trim()
+    + (state_.isp ? ' · ' + state_.isp : '')
+    + (untrusted ? ' · 未走节点' : '');
+}
+
+async function fetchExitIp(force) {
+  const ex = currentExit();
+  const node = ex.node;
+  // 同一节点 60 秒内复用缓存，避免每次 render 都打外部接口
+  if (!force && ipCache.node === node && ipCache.ip && Date.now() - ipCache.at < 60000) {
+    renderIp(ipCache.ip);
+    return;
+  }
+  const tok = ++ipToken;
+  renderIp('loading');
+  try {
+    const r = await api('/api/exitip');
+    if (tok !== ipToken) return;          // 已被更新的请求取代
+    if (currentExit().node !== node) return;  // 期间又切了节点
+    ipCache = { node, ip: r, at: Date.now() };
+    renderIp(r);
+  } catch (e) {
+    if (tok === ipToken) renderIp({ ok: false, error: e.message });
+  }
+}
+
+async function probeCurrent(){
+  const ex = currentExit();
+  if (!ex.node || ex.node === '—') return;
+  const tok = ++probeToken;
+  try {
+    const r = await api('/api/delay?name=' + encodeURIComponent(ex.node) + '&mode=' + state.testMode);
+    if (tok !== probeToken || r.delay == null) return;
+    state.nodes[ex.node] = Object.assign({}, state.nodes[ex.node] || {}, { delay: r.delay, freshAt: Date.now() });
+    render();
+  } catch (e) { /* 静默：缓存值仍会显示 */ }
+}
+
+function activeGroup(){ return state.groups.find(g => g.name === state.active) || null; }
+// 按当前订阅过滤后的可见节点数（tabs 数字与主视图一致）
+function groupVisibleCount(g){
+  const asub = state.activeSub;
+  if (!asub) return g.all.length;
+  const c = g.all.filter(n => (state.nodes[n] || {}).provider === asub).length;
+  // 组不含 provider 节点（如 GLOBAL 内置组）就不受订阅影响
+  return c > 0 ? c : g.all.length;
+}
+
+function currentExit(){
+  const g = state.groups.find(x => x.name === 'PROXY') || state.groups[0];
+  if (!g) return { node:'—', path:'' };
+  let node = g.now, path = g.name + ' ▸ ' + g.now;
+  const inner = state.groups.find(x => x.name === g.now);
+  if (inner && inner.now) { path = g.name + ' ▸ ' + inner.name + ' ▸ ' + inner.now; node = inner.now; }
+  return { node, path };
+}
+
+function render(){
+  // 模式
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === state.mode));
+
+  // hero
+  const ex = currentExit();
+  $('#heroNode').innerHTML = '<span>' + ex.node + '</span>' +
+    '<span class="badge ' + delayClass(state.nodes[ex.node] && state.nodes[ex.node].delay) + '" style="position:static">' +
+    fmtDelay(state.nodes[ex.node] && state.nodes[ex.node].delay) + (state.nodes[ex.node] && state.nodes[ex.node].delay != null ? ' ms' : '') + '</span>';
+  $('#heroPath').textContent = ex.path;
+  $('#heroDelay').textContent = fmtDelay(state.nodes[ex.node] && state.nodes[ex.node].delay);
+  $('#heroConn').textContent = state.connections;
+  renderNodeRate();
+  // 出口 IP：节点变了就重查（render 是切标签/切节点/刷新的共同出口）
+  if (ipCache.node !== ex.node) {
+    if (ipCache.ip) renderIp(ipCache.ip);
+    fetchExitIp(false);
+  } else if (ipCache.ip) {
+    renderIp(ipCache.ip);
+  }
+
+  // tabs
+  const tabs = $('#tabs');
+  tabs.innerHTML = '';
+  state.groups.forEach(g => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (g.name === state.active ? ' on' : '');
+    const cnt = groupVisibleCount(g);
+    b.innerHTML = g.name + ' <small>' + (g.type === 'Selector' ? '手动' : '自动') + ' ' + cnt + '</small>';
+    b.onclick = () => { state.active = g.name; render(); };
+    tabs.appendChild(b);
+  });
+  // 订阅过滤指示：当前只显示某个订阅的节点
+  const subNote = $('#subFilterNote');
+  if (subNote) {
+    if (state.curSub && state.active === 'PROXY') {
+      subNote.style.display = 'inline-flex';
+      const mk = (id, label, on) =>
+        '<a href="#" id="' + id + '" style="margin-left:4px;color:' + (on ? '#4ea8ff;font-weight:600;text-decoration:none;cursor:default' : 'rgba(255,255,255,.55);text-decoration:none') + '">' + (on ? '✓ ' : '') + label + '</a>';
+      const onSub = !!state.activeSub;
+      subNote.innerHTML = '当前订阅：<b>' + escHtml(state.curSub) + '</b>' +
+        mk('optOnly', '只看当前订阅', onSub) + ' |' +
+        mk('optAll', '显示全部', !onSub);
+      const only = $('#optOnly'), all = $('#optAll');
+      if (only) only.onclick = (e) => { e.preventDefault(); if (onSub) return; state.subFilterOn = true; state.activeSub = state.curSub; render(); };
+      if (all) all.onclick = (e) => { e.preventDefault(); if (!onSub) return; state.subFilterOn = false; state.activeSub = null; render(); };
+    } else {
+      subNote.style.display = 'none';
+    }
+  }
+
+  // 节点
+  const g = activeGroup();
+  const main = $('#main');
+  if (!g) { main.innerHTML = '<div class="notice" style="display:block">没有可用的策略组</div>'; return; }
+  $('#notice').style.display = g.type === 'Selector' ? 'none' : 'block';
+  if (g.type !== 'Selector') $('#notice').textContent = '这是自动组（' + g.type + '），出口由测速自动决定，不能手动指定。切到 PROXY 手动选节点即可。';
+
+  // 分组
+  const buckets = new Map();
+  const asub = state.activeSub;
+  g.all.forEach(name => {
+    // 订阅过滤：仅当设置了 activeSub 且当前组含 provider 标记时，只显示该订阅节点
+    if (asub) {
+      const pv = (state.nodes[name] || {}).provider;
+      if (pv !== asub) return;
+    }
+    const r = regionOf(name);
+    if (!buckets.has(r)) buckets.set(r, []);
+    buckets.get(r).push(name);
+  });
+  const order = REGION_ORDER.map(x => x[0]).concat(['🌐 其他']);
+  const orderedKeys = order.filter(k => buckets.has(k));
+
+  let html = '';
+  orderedKeys.forEach(key => {
+    const names = buckets.get(key);
+    if (state.sortByDelay) {
+      names.sort((a,b) => {
+        const da = (state.nodes[a] || {}).delay, db = (state.nodes[b] || {}).delay;
+        const va = (da == null || da < 0) ? 1e9 : da, vb = (db == null || db < 0) ? 1e9 : db;
+        return va - vb;
+      });
+    }
+    const ds = names.map(n => (state.nodes[n] || {}).delay).filter(d => d != null && d >= 0);
+    const avg = ds.length ? Math.round(ds.reduce((a,b) => a+b, 0) / ds.length) : null;
+    html += '<section class="region"><div class="rhead"><h3>' + key + '</h3>' +
+      '<span class="meta">' + names.length + ' 个节点' + (avg != null ? ' · 平均 ' + avg + ' ms' : '') + '</span></div><div class="grid">';
+    names.forEach(name => {
+      const isGroup = !!state.groups.find(x => x.name === name);
+      const info = state.nodes[name] || {};
+      const sel = g.now === name;
+      const d = info.delay;
+      // 新鲜度：刚测的（本页内）不标；来自 mihomo 缓存的旧值加灰色角标
+      const ageTxt = (info.freshAt || info.delay_at == null) ? '' : ageLabel(Date.now() - info.delay_at);
+      html += '<div class="node' + (sel ? ' on' : '') + (g.type !== 'Selector' ? ' readonly' : '') + '" data-name="' + name.replace(/"/g,'&quot;') + '">' +
+        '<div class="nname">' + name + '</div>' +
+        '<div class="nsub"><span class="pill">' + (isGroup ? '策略组' : (info.type || 'node')) + '</span>' +
+        (info.udp ? '<span class="pill">UDP</span>' : '') +
+        (ageTxt ? '<span class="pill stale">' + ageTxt + '</span>' : '') + '</div>' +
+        '<div class="badge ' + delayClass(d) + '" data-b="1">' + (d == null ? '—' : fmtDelay(d)) + '</div>' +
+        (sel ? '<div class="check">✓ 使用中</div>' : '') +
+        '</div>';
+    });
+    html += '</div></section>';
+  });
+  main.innerHTML = html || '<div class="notice" style="display:block">该组没有成员</div>';
+
+  main.querySelectorAll('.node').forEach(el => {
+    el.onclick = () => pick(el.dataset.name, g);
+  });
+
+  // AUTO 组也标注当前出口
+  if (g.type !== 'Selector') {
+    const now = g.now;
+    main.querySelectorAll('.node').forEach(el => {
+      if (el.dataset.name === now) el.classList.add('on');
+    });
+  }
+}
+
+async function pick(name, group){
+  if (group.type !== 'Selector') return toast('自动组不能手动指定，请切到 PROXY 选择');
+  const isGroup = !!state.groups.find(x => x.name === name);
+  group.now = name;            // 乐观更新
+  render();
+  try {
+    await api('/api/select', { method:'PUT', body: JSON.stringify({ group: group.name, name }) });
+    toast('已切换到 ' + name);
+    await load();
+  } catch (e) {
+    toast('切换失败：' + e.message, true);
+    await load();
+  }
+  // 切换后出口 IP / 延迟都变了；ipCache 清掉，render 里会按新节点重查
+  ipCache = { node: null, ip: null, at: 0 };
+  probeCurrent();
+}
+
+async function testAll(){
+  const g = activeGroup();
+  if (!g) return;
+  let names = g.all.filter(n => !state.groups.find(x => x.name === n));
+  // 按当前订阅过滤（切换订阅后自动测该订阅的节点）
+  if (state.activeSub) {
+    names = names.filter(n => (state.nodes[n] || {}).provider === state.activeSub);
+  }
+  if (!names.length) return toast('该组没有可测速的节点');
+  const btn = $('#testAll');
+  btn.disabled = true;
+  $('#testAllTxt').textContent = '测速中 0/' + names.length;
+  state.testing = 0; state.totalTesting = names.length;
+  document.querySelectorAll('.node .badge').forEach(b => {
+    b.className = 'badge testing'; b.textContent = '…';
+  });
+  progress(0.03);
+  const timer = setInterval(() => progress(Math.min(0.95, state.testing / Math.max(1, state.totalTesting))), 300);
+  try {
+    const r = await api('/api/delays', { method:'POST', body: JSON.stringify({ names, mode: state.testMode }) });
+    Object.entries(r.delays || {}).forEach(([n, d]) => {
+      state.nodes[n] = Object.assign({}, state.nodes[n] || {}, { delay: d == null ? -1 : d, freshAt: Date.now() });
+    });
+    const ok = Object.values(r.delays || {}).filter(v => v != null).length;
+    const modeLabel = state.testMode === 'tcp' ? 'TCP 握手' : '真实延迟';
+    toast(modeLabel + '：' + ok + '/' + names.length + ' 可用');
+  } catch (e) {
+    toast('测速失败：' + e.message, true);
+  } finally {
+    clearInterval(timer);
+    progress(1);
+    btn.disabled = false;
+    $('#testAllTxt').textContent = '全部测速';
+    render();               // 保留刚测出的延迟，不回拉覆盖
+  }
+}
+
+// 事件
+document.querySelectorAll('#modes button').forEach(b => b.onclick = async () => {
+  const m = b.dataset.m;
+  try {
+    await api('/api/mode', { method:'PUT', body: JSON.stringify({ mode: m }) });
+    state.mode = m; render();
+    toast('模式：' + {rule:'规则', global:'全局', direct:'直连'}[m]);
+  } catch (e) { toast('切换模式失败：' + e.message, true); }
+});
+$('#refresh').onclick = async () => {
+  const btn = $('#refresh');
+  if (btn.classList.contains('spin')) return;
+  btn.classList.add('spin');
+  try {
+    await load();            // 先拉最新节点/连接/模式
+    ipCache = { node: null, ip: null, at: 0 };
+    fetchExitIp(true);       // 顺带重查出口 IP
+    await testAll();         // 再按当前测速模式实测全组延迟
+  } finally {
+    btn.classList.remove('spin');
+  }
+};
+$('#testAll').onclick = testAll;
+document.querySelectorAll('#testModes button').forEach(b => b.onclick = () => {
+  const tm = b.dataset.tm;
+  if (tm === state.testMode) return;
+  state.testMode = tm;
+  document.querySelectorAll('#testModes button').forEach(x => x.classList.toggle('on', x.dataset.tm === tm));
+  // 两种模式数字量级差一个数量级（~100ms vs ~4500ms），切换后清空旧值避免误读
+  Object.keys(state.nodes).forEach(k => { if (state.nodes[k]) state.nodes[k].delay = null; });
+  render();
+  probeCurrent();
+  toast(tm === 'tcp'
+    ? 'TCP 握手：只测本机到机场入口机房的距离（数字低 ≠ 出口好）'
+    : '真实延迟：完整请求穿透境外出口（数字大但真实）');
+});
+$('#sortBtn').onclick = () => {
+  state.sortByDelay = !state.sortByDelay;
+  $('#sortBtn').textContent = state.sortByDelay ? '⇅ 延迟排序' : '⇅ 原始顺序';
+  render();
+};
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'r' || e.key === 'R') { if (!$('#testAll').disabled) testAll(); }
+  if (e.key === 'Escape') toast('');
+});
+
+// 启动
+document.querySelectorAll('.skeleton').forEach(() => {});
+load().then(() => { fetchExitIp(true); probeCurrent(); });
+loadSubscriptions();
+
+// ---------- 节点实时速率轮询 ----------
+// 2 秒一次：后端取两次 /connections 快照做差值，按 chains[0] 聚合到节点。
+// 只在页面可见时跑（document.hidden 时暂停），避免后台空耗。
+function renderNodeRate(){
+  const ex = currentExit();
+  const el = $('#heroNet');
+  if (!el) return;
+  const t = state.rate && state.rate.traffic && state.rate.traffic[ex.node];
+  if (state.rate && state.rate.ok && t && t.down != null) {
+    el.textContent = '↓ ' + fmtRate(t.down) + '  ↑ ' + fmtRate(t.up);
+    el.className = 'mono';
+  } else {
+    el.textContent = '—';
+    el.className = 'mono dim-rate';
+  }
+}
+async function pollNodeRate(){
+  try {
+    const r = await api('/api/node-traffic');
+    state.rate = r;
+    renderNodeRate();
+  } catch (e) { /* 静默：下一轮再试 */ }
+}
+setInterval(() => { if (!document.hidden) pollNodeRate(); }, 2000);
+setTimeout(pollNodeRate, 800);   // 首次快速取一次（打基线快照）
+
+// 延迟新鲜度标签每 30 秒自动重算：让「3分钟前」自己走成「4分钟前」，
+// 不用手动刷新。避开测速进行中（progress 条在走）的时段，防抖动。
+setInterval(() => {
+  if (!document.hidden && !state.testing && !$('#testAll').disabled) render();
+}, 30000);
+
+// 点击出口 IP 复制
+$('#heroIp').onclick = async () => {
+  const r = ipCache.ip;
+  if (!r || !r.ok || !r.ip) { fetchExitIp(true); return; }
+  try {
+    await navigator.clipboard.writeText(r.ip);
+    toast('已复制 ' + r.ip);
+  } catch (e) {
+    // 非 https/无剪贴板权限时退化为手工选中
+    const rng = document.createRange();
+    rng.selectNodeContents($('#ipVal'));
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(rng);
+    toast('已选中，请按 Ctrl+C');
+  }
+};
+setInterval(() => { if (!$('#testAll').disabled) return; api('/api/state').then(s => {
+  state.connections = s.connections || 0;
+  $('#heroConn').textContent = state.connections;
+}).catch(()=>{}); }, 10000);
+
+// ---------- 订阅管理 ----------
+let subsLoaded = false;
+let subsOpen = false;
+
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  const diff = Date.now() - d.getTime();
+  if (diff < 60000) return '刚刚';
+  if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+  if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+  return Math.floor(diff / 86400000) + ' 天前';
+}
+
+async function loadSubscriptions(openNames) {
+  try {
+    const data = await api('/api/subscriptions');
+    subsLoaded = true;
+    const subs = data.subscriptions || [];
+    // 当前 active 订阅（后端按出口节点所属 provider 判断）
+    const act = subs.find(s => s.active);
+    const prev = state.curSub;
+    state.curSub = act ? act.name : null;
+    // 订阅切换时（curSub 变了），过滤跟随新订阅并重新开启；同一订阅内保持用户的过滤开关
+    if (state.subFilterOn === null || state.curSub !== prev) state.subFilterOn = true;
+    state.activeSub = state.subFilterOn ? state.curSub : null;
+    renderSubs(subs);
+    // 调用方指定要展开的订阅：重新渲染卡片后把它们的节点列表重新拉出来
+    if (openNames && openNames.length) {
+      for (const n of openNames) {
+        const head = [...document.querySelectorAll('.subcard')].find(c => c.dataset.name === n)?.querySelector('.scHead[data-toggle]');
+        if (head) head.click();
+      }
+    }
+  } catch (e) {
+    $('#subsList').innerHTML = '<div class="notice" style="display:block">订阅加载失败：' + escHtml(e.message) + '</div>';
+  }
+}
+
+function renderSubs(list) {
+  const box = $('#subsList');
+  if (!list.length) {
+    box.innerHTML = '<div class="notice" style="display:block">还没有订阅，在下方添加第一个机场订阅链接。</div>';
+    $('#subsMeta').textContent = '0 个订阅';
+    return;
+  }
+  $('#subsMeta').textContent = list.length + ' 个订阅';
+  box.innerHTML = list.map(s => {
+    const active = s.active ? '<span class="scActive">✓ 当前使用</span>' : '';
+    return '<div class="subcard' + (s.active ? ' active' : '') + '" data-name="' + escHtml(s.name) + '">' +
+      '<div class="scHead" data-toggle="1" style="cursor:pointer">' +
+      '<b>' + escHtml(s.name) + '</b>' +
+      '<span class="scPill">' + (s.node_count || 0) + ' 节点</span>' +
+      (s.vehicle_type ? '<span class="scPill">' + escHtml(s.vehicle_type) + '</span>' : '') +
+      '<span class="scPill">' + fmtTime(s.updated_at) + ' 更新</span>' +
+      '<span class="scToggle">▾ 查看节点</span>' + active + '</div>' +
+      '<input class="scUrl" value="' + escHtml(s.url) + '" spellcheck="false" placeholder="订阅链接">' +
+      '<div class="scOps">' +
+      '<button class="btn ghost" data-op="refresh">↻ 刷新</button>' +
+      '<button class="btn ghost" data-op="rename">✎ 改名</button>' +
+      '<button class="btn ghost" data-op="update">保存链接</button>' +
+      '<button class="btn ghost danger" data-op="remove">删除</button>' +
+      '</div>' +
+      '<div class="subNodes" data-nodes-for="' + escHtml(s.name) + '" style="display:none;margin-top:10px;border-top:1px dashed rgba(255,255,255,.12);padding-top:10px"></div>' +
+      '</div>';
+  }).join('');
+  // 点卡片头部展开/收起节点
+  box.querySelectorAll('.scHead[data-toggle]').forEach(head => {
+    head.onclick = async (ev) => {
+      ev.stopPropagation();
+      const card = head.closest('.subcard');
+      const sname = card.dataset.name;
+      const holder = card.querySelector('.subNodes');
+      const toggle = head.querySelector('.scToggle');
+      const open = holder.style.display !== 'none';
+      if (open) {
+        holder.style.display = 'none';
+        if (toggle) toggle.textContent = '▾ 查看节点';
+        return;
+      }
+      holder.style.display = 'block';
+      if (toggle) toggle.textContent = '⏳ 加载中…';
+      try {
+        const d = await api('/api/subscriptions/' + encodeURIComponent(sname) + '/nodes');
+        const nodes = d.nodes || [];
+        holder.innerHTML = '<div style="font-size:12px;color:rgba(255,255,255,.5);margin-bottom:8px">' + escHtml(sname) + ' · ' + nodes.length + ' 个节点' + (d.current && nodes.some(n => n.name === d.current) ? ' · ✓ 绿色为当前使用节点' : '') + '</div>' +
+ '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+ nodes.map(n => {
+   const cls = n.delay == null ? '' : (n.delay < 200 ? 'fast' : (n.delay < 500 ? 'mid' : 'slow'));
+   const cur = n.name === d.current ? ' cur' : '';
+   return '<span class="nodeChip ' + cls + cur + '" data-name="' + escHtml(n.name) + '" title="' + escHtml(n.name) + '">' +
+     escHtml(n.name) + '<em>' + (n.delay == null ? '—' : n.delay + 'ms') + '</em></span>';
+ }).join('') + '</div>';
+        if (toggle) toggle.textContent = '▴ 收起节点';
+        holder.querySelectorAll('.nodeChip').forEach(chip => {
+          chip.onclick = async (ev) => {
+            // 阻止冒泡：否则事件会传到外层卡片，触发「切换到此订阅」把出口改成首个节点
+            ev.stopPropagation();
+            if (chip.classList.contains('cur')) { toast('已是当前节点'); return; }
+            try {
+              await api('/api/select', { method:'PUT', body: JSON.stringify({ group:'PROXY', name: chip.dataset.name }) });
+              toast('已切换到 ' + chip.dataset.name);
+              // 刷新标记与主视图：当前节点高亮跟随真实出口
+              holder.querySelectorAll('.nodeChip').forEach(c => c.classList.toggle('cur', c === chip));
+              const pg = state.groups.find(x => x.name === 'PROXY');
+              if (pg) pg.now = chip.dataset.name;
+              // 出口节点换了订阅时：卡片的「当前使用」标记、下方节点区域（按订阅过滤）
+              // 都要跟着走，与「切换订阅」走同一条刷新路径；展开状态保持不变
+              const openNames = [...document.querySelectorAll('.subcard')].filter(c => c.querySelector('.subNodes') && c.querySelector('.subNodes').style.display !== 'none').map(c => c.dataset.name);
+              await loadSubscriptions(openNames); await load(); fetchExitIp(true);
+              state.curSub = sname; state.activeSub = sname; render();
+            } catch (e) { toast('切换失败：' + e.message, true); }
+          };
+        });
+      } catch (e) {
+        holder.innerHTML = '<div class="notice" style="display:block">加载失败：' + escHtml(e.message) + '</div>';
+        if (toggle) toggle.textContent = '▾ 查看节点';
+      }
+    };
+  });
+}
+
+async function subsAction(op, name, url, newName) {
+  try {
+    const body = { action: op, name: name };
+    if (url) body.url = url;
+    if (newName) body.new_name = newName;
+    const r = await api('/api/subscriptions', { method: 'POST', body: JSON.stringify(body) });
+    if (op === 'refresh') {
+      toast('已重新拉取 ' + name + ' 订阅，正在测速…');
+      await loadSubscriptions();
+      await load();
+      fetchExitIp(true);
+      testAll();  // 刷新后自动测该订阅节点延迟
+      return;
+    }
+    toast(op === 'add' ? '已添加订阅 ' + (r.name || '') : (op === 'remove' ? '已删除 ' + name : (op === 'rename' ? '已重命名 ' + name + ' → ' + (r.name || newName) : '已更新 ' + name)));
+    if (op === 'add') {
+      // mihomo 拉取 provider 是异步的：轮询直到新订阅出现在列表（最多约 8 秒）
+      const want = r.name || name;
+      for (let t = 0; t < 8; t++) {
+        await new Promise(res => setTimeout(res, 1000));
+        try {
+          const d = await api('/api/subscriptions');
+          const subs = d.subscriptions || [];
+          if (subs.some(x => x.name === want && (x.node_count || 0) > 0)) {
+            renderSubs(subs); $('#subsMeta').textContent = subs.length + ' 个订阅';
+            await load(); return;
+          }
+        } catch (e) {}
+      }
+    }
+    await loadSubscriptions();
+    await load();
+  } catch (e) {
+    toast('操作失败：' + e.message);
+  }
+}
+
+$('#subsBtn').onclick = () => {
+  subsOpen = !subsOpen;
+  $('#subsRegion').style.display = subsOpen ? 'block' : 'none';
+  $('#subsBtn').classList.toggle('on', subsOpen);
+  if (subsOpen && !subsLoaded) loadSubscriptions();
+};
+$('#subsRefresh').onclick = () => loadSubscriptions();
+$('#subsAddBtn').onclick = async () => {
+  const url = $('#subsUrl').value.trim();
+  const name = $('#subsName').value.trim();
+  if (!url) { toast('请填写订阅链接'); return; }
+  $('#subsAddBtn').disabled = true;
+  try {
+    await subsAction('add', name, url);
+    $('#subsUrl').value = '';
+    $('#subsName').value = '';
+  } finally {
+    $('#subsAddBtn').disabled = false;
+  }
+};
+$('#subsList').addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-op]');
+  const card = e.target.closest('.subcard');
+  if (!card || !card.dataset.name) return;
+  const name = card.dataset.name;
+  if (!btn && !e.target.closest('input')) {
+    if (card.classList.contains('active')) { toast(name + ' 已是当前订阅'); return; }
+    card.style.opacity = '0.6';
+    let okSwitch = false;
+    try {
+      const r = await api('/api/subscriptions', { method: 'POST', body: JSON.stringify({ action: 'switch', name: name }) });
+      okSwitch = !!r.ok;
+      if (r.ok) toast('已切换到 ' + name + ' → ' + (r.node || '') + '，正在测速…');
+      else toast('切换失败：' + (r.error || ''));
+    } catch (err) { toast('切换失败：' + err.message, true); }
+    card.style.opacity = '';
+    await loadSubscriptions(); await load(); fetchExitIp(true);
+    // 切换成功后自动测该订阅全部节点延迟（方便选最低延迟节点）
+    if (okSwitch) testAll();
+    return;
+  }
+  const op = btn.dataset.op;
+  if (op === 'remove' && !confirm('确定删除订阅 ' + name + ' ？')) return;
+  let newName = '';
+  if (op === 'rename') {
+    newName = (prompt('输入新的订阅名称（字母/数字/_/-，1-40 字符）', name) || '').trim();
+    if (!newName) return;
+    if (newName === name) { toast('名称未变化'); return; }
+  }
+  const urlInp = card.querySelector('.scUrl');
+  btn.disabled = true;
+  try {
+    await subsAction(op, name, op === 'update' ? (urlInp ? urlInp.value.trim() : '') : '', newName);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+</script>
+</body>
+</html>
